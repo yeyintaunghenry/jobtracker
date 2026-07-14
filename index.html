@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Tracker — Aurum</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #F7F6F3; color: #1A1A1A; min-height: 100vh; padding-bottom: 4rem; }
+  h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+  h2 { font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; }
+  .page { max-width: 960px; margin: 0 auto; padding: 0 1.5rem; }
+  header { background: #1A1A1A; color: #F7F6F3; padding: 0 1.5rem; position: sticky; top: 0; z-index: 100; }
+  .header-inner { max-width: 960px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 1rem; }
+  .logo { font-size: 1rem; font-weight: 600; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: #C8F05E; flex-shrink: 0; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .sync-status { font-size: 12px; color: #888; display: flex; align-items: center; gap: 6px; }
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: #888; flex-shrink: 0; transition: background 0.3s; }
+  .sync-dot.synced { background: #C8F05E; }
+  .sync-dot.syncing { background: #F0C85E; animation: pulse 1s ease-in-out infinite; }
+  .sync-dot.error { background: #F05E5E; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .btn-sm { font-size: 12px; font-family: inherit; font-weight: 500; padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(247,246,243,0.2); background: transparent; color: #F7F6F3; cursor: pointer; transition: background 0.15s; }
+  .btn-sm:hover { background: rgba(247,246,243,0.1); }
+  .stats-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; background: #E5E4E0; border-bottom: 1px solid #E5E4E0; }
+  .stat { background: #fff; padding: 1.25rem 1.5rem; text-align: center; }
+  .stat-value { font-size: 2rem; font-weight: 700; letter-spacing: -0.04em; line-height: 1; margin-bottom: 4px; }
+  .stat-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: #888; }
+  .v-applied{color:#2563EB} .v-interview{color:#059669} .v-offer{color:#7C3AED} .v-rejected{color:#DC2626} .v-noreply{color:#C2410C}
+  .card { background: #fff; border: 1px solid #E5E4E0; border-radius: 10px; padding: 1.5rem; margin-bottom: 1.5rem; }
+  .card-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: #888; margin-bottom: 1rem; }
+  .add-section textarea { width: 100%; min-height: 100px; font-family: inherit; font-size: 14px; line-height: 1.6; padding: 12px; border: 1px solid #E5E4E0; border-radius: 8px; background: #F7F6F3; color: #1A1A1A; resize: vertical; transition: border-color 0.15s; }
+  .add-section textarea:focus { outline: none; border-color: #1A1A1A; background: #fff; }
+  .add-section textarea::placeholder { color: #AAA; }
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
+  .btn { font-family: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; border-radius: 7px; cursor: pointer; border: 1px solid #E5E4E0; background: #fff; color: #1A1A1A; transition: background 0.15s, border-color 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { background: #F7F6F3; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: #1A1A1A; color: #fff; border-color: #1A1A1A; }
+  .btn-primary:hover { background: #333; border-color: #333; }
+  .preview { background: #F7F6F3; border: 1px solid #E5E4E0; border-radius: 8px; padding: 1rem 1.25rem; margin-top: 12px; font-size: 13px; }
+  .preview-grid { display: grid; grid-template-columns: 100px 1fr; gap: 6px 12px; align-items: start; }
+  .preview-label { color: #888; font-size: 12px; padding-top: 1px; }
+  .preview-val { font-weight: 500; color: #1A1A1A; }
+  .preview-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .loading { display: none; align-items: center; gap: 10px; font-size: 13px; color: #888; margin-top: 10px; }
+  .spinner { width: 14px; height: 14px; border: 2px solid #E5E4E0; border-top-color: #1A1A1A; border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
+  .table-controls { display: flex; align-items: center; gap: 12px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .table-controls label { font-size: 13px; color: #888; }
+  .table-controls select, .table-controls input[type="search"] { font-family: inherit; font-size: 13px; padding: 6px 10px; border-radius: 7px; border: 1px solid #E5E4E0; background: #fff; color: #1A1A1A; }
+  .table-controls select:focus, .table-controls input:focus { outline: none; border-color: #1A1A1A; }
+  .table-controls input[type="search"] { min-width: 180px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: #888; border-bottom: 1px solid #E5E4E0; white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid #F0EFEb; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #FAFAF8; }
+  .job-title { font-weight: 500; color: #1A1A1A; max-width: 240px; }
+  .company { color: #555; }
+  .date { color: #888; white-space: nowrap; }
+  .notes-cell { color: #888; font-size: 12px; max-width: 180px; }
+  .status-select { font-family: inherit; font-size: 12px; font-weight: 500; border-radius: 20px; padding: 3px 22px 3px 10px; border: 1px solid transparent; cursor: pointer; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 6px center; }
+  .status-applied   { background-color: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+  .status-interview { background-color: #ECFDF5; color: #065F46; border-color: #A7F3D0; }
+  .status-offer     { background-color: #F5F3FF; color: #5B21B6; border-color: #DDD6FE; }
+  .status-rejected  { background-color: #FEF2F2; color: #991B1B; border-color: #FECACA; }
+  .status-noreply   { background-color: #FFF7ED; color: #9A3412; border-color: #FED7AA; }
+  .status-pending   { background-color: #F9FAFB; color: #6B7280; border-color: #E5E7EB; }
+  .btn-del { font-family: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; border: none; background: transparent; color: #CCC; cursor: pointer; transition: color 0.15s, background 0.15s; }
+  .btn-del:hover { color: #DC2626; background: #FEF2F2; }
+  .empty { text-align: center; padding: 3rem 1rem; color: #AAA; font-size: 14px; }
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1A1A1A; color: #fff; font-size: 13px; font-weight: 500; padding: 10px 20px; border-radius: 8px; transition: transform 0.3s ease; z-index: 200; white-space: nowrap; }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 300; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 12px; padding: 1.75rem; width: 100%; max-width: 480px; margin: 1rem; }
+  .modal h2 { margin-bottom: 0.5rem; }
+  .modal p { font-size: 13px; color: #666; margin-bottom: 1.25rem; line-height: 1.6; }
+  .modal label { font-size: 13px; font-weight: 500; display: block; margin-bottom: 6px; }
+  .modal input[type="text"] { width: 100%; font-family: inherit; font-size: 13px; padding: 9px 12px; border: 1px solid #E5E4E0; border-radius: 7px; background: #F7F6F3; color: #1A1A1A; margin-bottom: 1rem; }
+  .modal input:focus { outline: none; border-color: #1A1A1A; background: #fff; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 0.5rem; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group-full { grid-column: 1 / -1; }
+  .form-label { font-size: 12px; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: 0.05em; }
+  .req { color: #DC2626; }
+  .add-section input[type="text"], .add-section select { width: 100%; font-family: inherit; font-size: 14px; padding: 9px 12px; border: 1px solid #E5E4E0; border-radius: 8px; background: #F7F6F3; color: #1A1A1A; transition: border-color 0.15s; }
+  .add-section input[type="text"]:focus, .add-section select:focus { outline: none; border-color: #1A1A1A; background: #fff; }
+  .add-section input::placeholder { color: #AAA; }
+  @media (max-width: 900px) { .stats-bar { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 640px) { .stats-bar { grid-template-columns: repeat(2, 1fr); } .stat-value { font-size: 1.5rem; } .form-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo"><div class="logo-dot"></div>Job tracker</div>
+    <div class="header-right">
+      <div class="sync-status"><div class="sync-dot" id="syncDot"></div><span id="syncLabel">Not configured</span></div>
+      <button class="btn-sm" onclick="openConfig()">⚙ Settings</button>
+      <button class="btn-sm" onclick="exportCSV()">↓ CSV</button>
+    </div>
+  </div>
+</header>
+
+<div class="stats-bar">
+  <div class="stat"><div class="stat-value" id="s-total">0</div><div class="stat-label">Total</div></div>
+  <div class="stat"><div class="stat-value v-applied" id="s-applied">0</div><div class="stat-label">Applied</div></div>
+  <div class="stat"><div class="stat-value v-interview" id="s-interview">0</div><div class="stat-label">Interviews</div></div>
+  <div class="stat"><div class="stat-value v-rejected" id="s-rejected">0</div><div class="stat-label">Rejected</div></div>
+  <div class="stat"><div class="stat-value v-noreply" id="s-noreply">0</div><div class="stat-label">No reply</div></div>
+</div>
+
+<div class="page" style="margin-top:1.5rem;">
+  <div class="card add-section">
+    <div class="card-title">Add new application</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">Job title <span class="req">*</span></label>
+        <input type="text" id="fTitle" placeholder="e.g. Cloud Engineer" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Company <span class="req">*</span></label>
+        <input type="text" id="fCompany" placeholder="e.g. AWS" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Date applied</label>
+        <input type="text" id="fDate" placeholder="DD/MM/YYYY" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select id="fStatus">
+          <option value="Applied">Applied</option>
+          <option value="Interview">Interview</option>
+          <option value="Offer">Offer</option>
+          <option value="Rejected">Rejected</option>
+          <option value="No reply">No reply</option>
+        </select>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="form-label">Notes</label>
+        <input type="text" id="fNotes" placeholder="Optional" autocomplete="off">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="addManual()">+ Add application</button>
+      <button class="btn" onclick="clearForm()">Clear</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-controls">
+      <input type="search" id="searchInput" placeholder="Search jobs..." oninput="renderTable()">
+      <label>Status:</label>
+      <select id="filterStatus" onchange="renderTable()">
+        <option value="">All</option>
+        <option value="Applied">Applied</option>
+        <option value="Interview">Interview</option>
+        <option value="Offer">Offer</option>
+        <option value="Rejected">Rejected</option>
+        <option value="No reply">No reply</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Job title</th><th>Company</th><th>Date applied</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+      <div class="empty" id="emptyMsg" style="display:none;">No applications found.</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="configModal">
+  <div class="modal">
+    <h2>Google Sheets connection</h2>
+    <p>Paste your Google Apps Script Web App URL. The tracker reads and writes all data directly to your spreadsheet.</p>
+    <label for="scriptUrl">Web App URL</label>
+    <input type="text" id="scriptUrl" placeholder="https://script.google.com/macros/s/.../exec">
+    <div class="modal-actions">
+      <button class="btn" onclick="closeConfig()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveConfig()">Save &amp; connect</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const SCRIPT_URL_KEY = 'jt_script_url';
+let SCRIPT_URL = localStorage.getItem(SCRIPT_URL_KEY) || '';
+function openConfig() { document.getElementById('scriptUrl').value = SCRIPT_URL; document.getElementById('configModal').classList.add('open'); }
+function closeConfig() { document.getElementById('configModal').classList.remove('open'); }
+function saveConfig() { SCRIPT_URL = document.getElementById('scriptUrl').value.trim(); localStorage.setItem(SCRIPT_URL_KEY, SCRIPT_URL); closeConfig(); if (SCRIPT_URL) loadFromSheets(); }
+function setSyncStatus(state, label) { document.getElementById('syncDot').className = 'sync-dot ' + state; document.getElementById('syncLabel').textContent = label; }
+
+let apps = [], nextId = 1, pendingEntry = null;
+
+// Normalise any date string or Date object to DD/MM/YYYY
+function fmtDate(raw) {
+  if (!raw) return '';
+  // Already DD/MM/YYYY
+  if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(raw)) return raw;
+  // ISO YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y,m,d] = raw.split('-');
+    return d+'/'+m+'/'+y;
+  }
+  // Full Date string from Sheets e.g. "Mon Aug 03 2026 00:00:00 GMT+0100 (...)"
+  const d = new Date(raw);
+  if (!isNaN(d)) {
+    return String(d.getDate()).padStart(2,'0') + '/' +
+           String(d.getMonth()+1).padStart(2,'0') + '/' +
+           d.getFullYear();
+  }
+  return raw;
+}
+
+async function loadFromSheets() {
+  if (!SCRIPT_URL) { apps = []; nextId = 1; renderAll(); return; }
+  setSyncStatus('syncing', 'Loading...');
+  try {
+    const res = await fetch(SCRIPT_URL + '?action=getAll');
+    const data = await res.json();
+    apps = (data.rows||[]).map((r, i) => ({ id: i+1, title: r[0]||'', company: r[1]||'', date: fmtDate(r[2]), status: r[3]||'Applied', notes: r[4]||'' }));
+    nextId = apps.length + 1;
+    setSyncStatus('synced', 'Synced');
+  } catch(e) { setSyncStatus('error', 'Connection error'); showToast('Could not connect to Google Sheets.'); apps = []; nextId = 1; }
+  renderAll();
+}
+
+function sheetPost(action, body) {
+  if (!SCRIPT_URL) return;
+  // Use image ping — bypasses CORS entirely, no preflight, works with Apps Script redirects
+  const params = new URLSearchParams({ action, ...body });
+  const img = new Image();
+  img.src = SCRIPT_URL + '?' + params.toString();
+}
+
+function renderAll() { renderStats(); renderTable(); }
+function renderStats() {
+  document.getElementById('s-total').textContent     = apps.length;
+  document.getElementById('s-applied').textContent   = apps.filter(a=>a.status==='Applied').length;
+  document.getElementById('s-interview').textContent = apps.filter(a=>a.status==='Interview').length;
+  document.getElementById('s-rejected').textContent  = apps.filter(a=>a.status==='Rejected').length;
+  document.getElementById('s-noreply').textContent   = apps.filter(a=>a.status==='No reply').length;
+}
+function sc(s) { return {Applied:'status-applied',Interview:'status-interview',Offer:'status-offer',Rejected:'status-rejected','No reply':'status-noreply'}[s]||'status-pending'; }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function renderTable() {
+  const filter = document.getElementById('filterStatus').value;
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const filtered = apps.filter(a => (!filter||a.status===filter) && (!search||a.title.toLowerCase().includes(search)||a.company.toLowerCase().includes(search)));
+  const tbody = document.getElementById('tableBody'), empty = document.getElementById('emptyMsg');
+  if (!filtered.length) { tbody.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display='none';
+  tbody.innerHTML = filtered.map((a,i) => `<tr>
+    <td style="color:#BBB;font-size:12px;">${i+1}</td>
+    <td class="job-title">${esc(a.title)}</td>
+    <td class="company">${esc(a.company)}</td>
+    <td class="date">${a.date}</td>
+    <td><select class="status-select ${sc(a.status)}" onchange="updateStatus(${a.id},this.value,this)">
+      ${['Applied','Interview','Offer','Rejected','No reply'].map(s=>`<option${a.status===s?' selected':''}>${s}</option>`).join('')}
+    </select></td>
+    <td class="notes-cell">${esc(a.notes)||'—'}</td>
+    <td><button class="btn-del" onclick="deleteApp(${a.id})">✕</button></td>
+  </tr>`).join('');
+}
+
+async function updateStatus(id, status, sel) {
+  const a = apps.find(x=>x.id===id); if(!a) return;
+  a.status = status; sel.className = 'status-select ' + sc(status); renderStats();
+  sheetPost('updateStatus', {title:a.title,company:a.company,date:a.date,status});
+  setSyncStatus('synced','Synced');
+}
+
+async function deleteApp(id) {
+  const a = apps.find(x=>x.id===id); if(!a||!confirm('Remove "'+a.title+'"?')) return;
+  apps = apps.filter(x=>x.id!==id); renderAll();
+  sheetPost('delete',{title:a.title,company:a.company,date:a.date});
+  showToast('Removed');
+}
+
+function todayStr() {
+  const now = new Date();
+  return String(now.getDate()).padStart(2,'0')+'/'+String(now.getMonth()+1).padStart(2,'0')+'/'+now.getFullYear();
+}
+
+async function addManual() {
+  const title   = document.getElementById('fTitle').value.trim();
+  const company = document.getElementById('fCompany').value.trim();
+  const date    = document.getElementById('fDate').value.trim() || todayStr();
+  const status  = document.getElementById('fStatus').value;
+  const notes   = document.getElementById('fNotes').value.trim();
+  if (!title) { showToast('Job title is required'); return; }
+  const entry = { id: nextId++, title, company, date, status, notes };
+  apps.unshift(entry); renderAll(); clearForm(); showToast('Added — ' + title);
+  sheetPost('append', { title, company, date, status, notes });
+  setSyncStatus('synced','Synced');
+}
+
+function clearForm() {
+  ['fTitle','fCompany','fNotes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('fStatus').value = 'Applied';
+  document.getElementById('fDate').value = todayStr();
+}
+
+function exportCSV() {
+  const rows=[['Job Title','Company','Date Applied','Status','Notes'],...apps.map(a=>[a.title,a.company,a.date,a.status,a.notes])];
+  const csv=rows.map(r=>r.map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='job_applications.csv'; a.click();
+}
+
+let toastTimer;
+function showToast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2800); }
+
+document.getElementById('fDate').value = todayStr();
+if (SCRIPT_URL) { setSyncStatus('syncing','Connecting...'); loadFromSheets(); } else { apps=[]; nextId=1; setSyncStatus('','Not configured'); renderAll(); }
+</script>
+</body>
+</html>
+
